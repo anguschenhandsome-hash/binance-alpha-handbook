@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>币安 Alpha 刷分与风控实战手册 v1.0</title>
+<meta name="description" content="币安 Alpha 2.0 市场机制、4x 生命周期、做市商博弈、慢涨快跌企稳量化框架与五道风控铁律实战手册"/>
+<style>
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --sidebar: #f1f5f9;
+  --text: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --accent: #0284c7;
+  --accent-soft: #e0f2fe;
+  --code-bg: #f1f5f9;
+  --code-fg: #0f172a;
+  --quote-bg: #f0f9ff;
+  --quote-bar: #0284c7;
+  --th-bg: #f1f5f9;
+}
+[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --sidebar: #0f172a;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --line: #1e293b;
+  --accent: #38bdf8;
+  --accent-soft: #0c4a6e;
+  --code-bg: #1e293b;
+  --code-fg: #e2e8f0;
+  --quote-bg: #0f2136;
+  --quote-bar: #38bdf8;
+  --th-bg: #1e293b;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  line-height: 1.8; font-size: 15.5px;
+}
+.progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+  background: linear-gradient(90deg, #0284c7, #22c55e); z-index: 100;
+}
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.badge { font-size: 11px; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+.top-actions { display: flex; gap: 8px; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  border-radius: 8px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.menu-btn { display: none; }
+
+.layout { display: flex; max-width: 1260px; margin: 0 auto; }
+.sidebar {
+  width: 280px; flex-shrink: 0; position: sticky; top: 52px; height: calc(100vh - 52px);
+  overflow-y: auto; padding: 18px 14px 40px; border-right: 1px solid var(--line);
+  background: var(--sidebar);
+}
+.toc-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px 8px; }
+.toc-item {
+  display: block; text-decoration: none; color: var(--muted);
+  padding: 5px 8px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  margin-bottom: 2px; transition: background .12s, color .12s;
+}
+.toc-item.lvl-2 { font-weight: 700; color: var(--text); margin-top: 8px; }
+.toc-item.lvl-3 { padding-left: 18px; font-size: 12.5px; }
+.toc-item:hover, .toc-item.active { background: var(--accent-soft); color: var(--accent); }
+
+.content {
+  flex: 1; min-width: 0; padding: 30px 44px 72px; background: var(--surface);
+}
+.hero {
+  padding: 22px 24px; border-radius: 14px; margin-bottom: 26px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); color: #f8fafc;
+}
+.hero h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.3; color: #fff; border: none; padding: 0; }
+.hero-sub { margin: 0; font-size: 13.5px; color: #cbd5e1; }
+
+h2 {
+  margin: 34px 0 14px; padding-bottom: 8px; font-size: 21px;
+  border-bottom: 2px solid var(--line); scroll-margin-top: 66px;
+}
+h3 { margin: 24px 0 10px; font-size: 17px; color: var(--accent); scroll-margin-top: 66px; }
+h4 { margin: 18px 0 8px; font-size: 15.5px; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+li > ul { margin-top: 6px; margin-bottom: 4px; }
+hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+code {
+  font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.88em; background: var(--code-bg); color: var(--code-fg);
+  padding: 2px 6px; border-radius: 5px;
+}
+.math { font-family: Georgia, serif; font-style: italic; font-weight: 600; }
+.callout {
+  margin: 14px 0 16px; padding: 12px 16px; border-radius: 10px;
+  background: var(--quote-bg); border-left: 4px solid var(--quote-bar);
+  font-size: 14.5px;
+}
+.table-wrap { overflow-x: auto; margin: 14px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.8px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--th-bg); font-weight: 700; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: none; }
+.footer {
+  margin-top: 42px; padding-top: 18px; border-top: 1px solid var(--line);
+  font-size: 12.5px; color: var(--muted); text-align: center;
+}
+
+@media (max-width: 900px) {
+  .menu-btn { display: inline-block; }
+  .sidebar {
+    position: fixed; left: -300px; top: 50px; z-index: 80;
+    height: calc(100vh - 50px); transition: left .2s ease; box-shadow: 4px 0 20px rgba(0,0,0,.25);
+  }
+  .sidebar.open { left: 0; }
+  .content { padding: 20px 16px 56px; }
+  .hero h1 { font-size: 21px; }
+  h2 { font-size: 19px; }
+}
+</style>
+</head>
+<body>
+<div id="progress" class="progress"></div>
+<header class="topbar">
+  <div class="brand">
+    <button class="btn menu-btn" onclick="toggleMenu()">☰ 目录</button>
+    <span>币安 Alpha 刷分与风控实战手册</span>
+    <span class="badge">v1.0</span>
+  </div>
+  <div class="top-actions">
+    <button class="btn" onclick="toggleTheme()" id="themeBtn">🌙 夜间模式</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <div class="toc-title">手册目录</div>
+    <a class="toc-item lvl-2" href="#sec-1">前言：核心定位与合规总原则</a>
+<a class="toc-item lvl-2" href="#sec-2">第一章：币安 Alpha 2.0 市场机制与积分体系</a>
+<a class="toc-item lvl-3" href="#sec-3">1.1 市场定位与 Alpha 2.0 架构特征</a>
+<a class="toc-item lvl-3" href="#sec-4">1.2 两大参与路径</a>
+<a class="toc-item lvl-3" href="#sec-5">1.3 Alpha Points 15 天滚动积分规则</a>
+<a class="toc-item lvl-3" href="#sec-9">1.4 积分档位投入产出比（ROI）核算</a>
+<a class="toc-item lvl-2" href="#sec-10">第二章：市场微观结构与「热门刷分币」生命周期</a>
+<a class="toc-item lvl-3" href="#sec-11">2.1 真实成交结构实证：刷分主导型市场</a>
+<a class="toc-item lvl-3" href="#sec-12">2.2 「纯刷分盘」与「真实趋势盘」辨别矩阵</a>
+<a class="toc-item lvl-3" href="#sec-13">2.3 「热门刷分币」的三方合谋漏斗机制</a>
+<a class="toc-item lvl-3" href="#sec-14">2.4 刷分币的外衣与实质：非 Memecoin 反而更具迷惑性</a>
+<a class="toc-item lvl-3" href="#sec-15">2.5 四阶段标准生命周期与退潮铁律</a>
+<a class="toc-item lvl-2" href="#sec-16">第三章：对手盘透视——做市商机器人、套利者与平台风控</a>
+<a class="toc-item lvl-3" href="#sec-17">3.1 官方明牌机制：Binance Alpha 2.0 限价单做市商计划</a>
+<a class="toc-item lvl-3" href="#sec-18">3.2 做市商机器人的四大核心策略</a>
+<a class="toc-item lvl-3" href="#sec-23">3.3 盘口其他参与者辨析</a>
+<a class="toc-item lvl-3" href="#sec-24">3.4 币安反作弊与反女巫风控真相</a>
+<a class="toc-item lvl-2" href="#sec-25">第四章：核心交易策略——「低买高卖微型做市」的数学本质与边界</a>
+<a class="toc-item lvl-3" href="#sec-26">4.1 两种刷分模式对比</a>
+<a class="toc-item lvl-3" href="#sec-27">4.2 致命陷阱警示：「在压路机前捡硬币」的负偏态数学账</a>
+<a class="toc-item lvl-3" href="#sec-28">4.3 策略正确定位与四道安全锁</a>
+<a class="toc-item lvl-2" href="#sec-29">第五章：标的筛选与多维排雷体系（10 秒三步法）</a>
+<a class="toc-item lvl-3" href="#sec-30">5.1 选币核心维度与「4x 剩余天数」分级规则</a>
+<a class="toc-item lvl-3" href="#sec-31">5.2 链上合约与微观结构排雷清单（左下档案必查项）</a>
+<a class="toc-item lvl-3" href="#sec-32">5.3 核心认知案例：严格区分「协议稳定币底层资产」与「二级治理代币」</a>
+<a class="toc-item lvl-3" href="#sec-33">5.4 当前周期 9 大活跃 4x 标的档案速查表（截至 2026-11-26）</a>
+<a class="toc-item lvl-2" href="#sec-34">第六章：入场择时体系——大盘熔断、时段日历与微观形态量化</a>
+<a class="toc-item lvl-3" href="#sec-35">6.1 宏观大盘滤网：BTC + BNB 短周期急跌熔断指标</a>
+<a class="toc-item lvl-3" href="#sec-36">6.2 全球交易时段风控日历（北京时间 UTC+8）</a>
+<a class="toc-item lvl-3" href="#sec-37">6.3 微观形态量化引擎：「慢涨 → 快跌 → 企稳」（Beta 模型）</a>
+<a class="toc-item lvl-3" href="#sec-41">6.4 实盘肉眼验证与参数校准闭环</a>
+<a class="toc-item lvl-2" href="#sec-42">第七章：执行工艺、仓位隐身与五道风控铁律</a>
+<a class="toc-item lvl-3" href="#sec-43">7.1 单笔金额「安全隐身区」法则</a>
+<a class="toc-item lvl-3" href="#sec-44">7.2 极速纯人工下单工艺（压缩至 ~1.5 秒、零风控）</a>
+<a class="toc-item lvl-3" href="#sec-45">7.3 五道不可逾越的风控铁律</a>
+<a class="toc-item lvl-2" href="#sec-46">第八章：专属辅助工具操作手册（Alpha 策略看板 &amp; 报价助手 v2.1）</a>
+<a class="toc-item lvl-3" href="#sec-47">8.1 系统架构与安全边界</a>
+<a class="toc-item lvl-3" href="#sec-48">8.2 界面五大功能区速查</a>
+<a class="toc-item lvl-3" href="#sec-49">8.3 标准实操 SOP（开刷前 10 秒检查清单）</a>
+<a class="toc-item lvl-3" href="#sec-50">8.4 本地关键文件速查</a>
+  </aside>
+  <main class="content">
+    <div class="hero">
+      <h1>币安 Alpha 刷分与风控实战手册（v1.0）</h1>
+      <p class="hero-sub">市场机制 · 4x 生命周期 · 做市商博弈 · 慢涨快跌企稳量化框架 · 执行工艺与五道风控铁律</p>
+    </div>
+    <blockquote class="callout"><strong>版本信息</strong>：v1.0（整理日期：2026-11-26）  <br/><strong>适用对象</strong>：以个人账号在币安 Alpha（Binance Alpha 2.0）市场开展合规积分刷取、低磨损限价反向挂单及风险控制的实盘交易者。  <br/><strong>配套工具</strong>：本地只读策略看板与报价助手 v2.1（<code>alpha_helper.py</code>，服务地址 <code>http://127.0.0.1:18765/</code>）。</blockquote>
+<hr/>
+<h2 id="sec-1">前言：核心定位与合规总原则</h2>
+<ol><li><strong>策略定位</strong>：本手册所构建的交易与风控体系，核心目标是通过<strong>严谨选币、宏观与时段过滤、微观结构择时、隐身仓位控制以及反向限价挂单（OTO）</strong>，将获取币安 Alpha 积分的交易磨损压缩至最低（乃至实现微小正价差覆盖成本），而非将其视为可无限加仓复利的“无风险套利印钞机”。</li><li><strong>风险第一原则</strong>：Alpha 市场本质上属于早期低流动性、高波动的博弈市场，具有显著的<strong>负偏态尾部风险</strong>。任何积分收益都必须让位于本金安全。</li><li><strong>绝对合规红线</strong>：严格禁止使用任何第三方自动下单脚本、群控软件、浏览器自动填表插件或模拟键鼠自动化工具。全部监控与辅助均须严格限定在<strong>“公开只读行情数据 + 纯人工键鼠操作”</strong>边界之内，实现零账号风控风险。</li></ol>
+<hr/>
+<h2 id="sec-2">第一章：币安 Alpha 2.0 市场机制与积分体系</h2>
+<h3 id="sec-3">1.1 市场定位与 Alpha 2.0 架构特征</h3>
+<p>币安 Alpha（Binance Alpha）定位为介于“纯链上野生早期市场”与“币安主站现货交易所”之间的<strong>链上早期项目精选区与上币观察池</strong>。演进至 Alpha 2.0 后，其核心架构变化在于将链上早期资产交易直接内嵌至交易所主站与 App 界面：</p>
+<ul><li><strong>资金直通</strong>：用户可直接使用币安现货或资金账户中的 USDT / BNB 交易 BSC、Solana 等公链的早期代币，免除提现跨链与单独准备链上 Gas 的门槛。</li><li><strong>执行优化</strong>：系统内建基础滑点保护、防夹（MEV）路由以及<strong>限价单与反向订单（OTO, One-Trigger-Others）</strong>功能。</li><li><strong>关键认知边界</strong>：上线 Alpha 并不等于承诺上市币安现货或合约，其底层流动性与筹码结构仍属于高风险早期代币范畴。</li></ul>
+<h3 id="sec-4">1.2 两大参与路径</h3>
+<ol><li><strong>方向性波段交易</strong>：博弈早期项目叙事与上线币安合约/现货预期，承受高波动与追高站岗风险。</li><li><strong>Alpha Points 积分体系（核心主流玩法）</strong>：通过每日资产持仓与合规买入交易量累积积分，换取独家钱包 TGE（打新）、新币空投及盲盒空投的参与资格。</li></ol>
+<h3 id="sec-5">1.3 Alpha Points 15 天滚动积分规则</h3>
+<p>Alpha 积分采用<strong>15 天动态滚动窗口</strong>计算（每日以 UTC 0:00 即北京时间 08:00 为周期截点快照，满 15 天的早期积分自动滚出失效），由两部分组成：</p>
+<h4 id="sec-6">（1）资产余额积分（被动每日计分）</h4>
+<p>按币安主站账户及币安 Web3 钱包内合格资产总值每日定档：</p>
+<div class="table-wrap"><table><thead><tr><th>合格资产余额区间（USD）</th><th>每日获得余额积分</th><th>备注</th></tr></thead><tbody><tr><td><code>&lt; $100</code></td><td>0 分</td><td>余额过低可能影响当日交易积分计入</td></tr><tr><td><code>$100 ～ $1,000</code></td><td>1 分 / 天</td><td>基础门槛档</td></tr><tr><td><code>$1,000 ～ $10,000</code></td><td>2 分 / 天</td><td>个人玩家最常见性价比档</td></tr><tr><td><code>$10,000 ～ $100,000</code></td><td>3 分 / 天</td><td>资金占用成本上升</td></tr><tr><td><code>&gt; $100,000</code></td><td>4 分 / 天</td><td>大资金档</td></tr></tbody></table></div>
+<h4 id="sec-7">（2）交易量积分（主动买入计分）</h4>
+<ul><li><strong>单向计分规则</strong>：仅统计在 Alpha 专区的<strong>有效买入金额</strong>，卖出金额不计入交易量。</li><li><strong>指数阶梯规则</strong>：按 <span class="math">2<sup>n</sup></span> 阶梯累进——买入 <code>$2</code> 得 1 分、<code>$4</code> 得 2 分、<code>$8</code> 得 3 分……每翻一倍多得 1 分（例如有效买入额 <code>$1,024</code> = 10 分，<code>$16,384</code> = 14 分，<code>$32,768</code> = 15 分，<code>$65,536</code> = 16 分）。</li><li><strong>新币激励倍数加成（核心杠杆）</strong>：经由 Alpha 独家 TGE 或空投启动的新币，通常在 <strong>30 天激励窗口期</strong> 内享受交易量倍数加成：<ul><li><strong>BSC（BNB Chain）代币</strong>：享受 <strong>4 倍（4x）</strong> 交易量积分加成；</li><li><strong>其他公链代币</strong>：通常享受 <strong>2 倍（2x）</strong> 交易量加成；</li><li><strong>过激励期代币</strong>：恢复 <strong>1 倍（1x）</strong>。</li></ul></li><li><strong>杠杆效应测算</strong>：若目标为每日 16 分（对应 <code>$65,536</code> 有效交易量），交易 1x 代币需真实买入 <code>$65,536</code>，而交易 <strong>4x BSC 代币仅需真实买入 <code>$16,384</code></strong>，同等积分下的手续费与滑点磨损直接削减 <strong>75%</strong>。</li></ul>
+<h4 id="sec-8">（3）积分消耗与领取机制</h4>
+<ul><li>空投/TGE 门槛随市场参与热度动态浮动（历史常见区间在 200～245 分一带）。</li><li>热门项目普遍采用<strong>两阶段发放</strong>：第一阶段高分保底领取，第二阶段逐级降分、先到先得。</li><li>成功申领一次空投或参与 TGE 通常会扣除固定积分（常见约 15 分；部分特定回馈活动不扣分）。</li></ul>
+<h3 id="sec-9">1.4 积分档位投入产出比（ROI）核算</h3>
+<p>由于交易量积分呈 <strong><span class="math">2<sup>n</sup></span> 指数递增</strong>，每向上多争取 1 分，所需的真实买入额与潜在摩擦成本均直接翻倍。实战中必须建立严格的 ROI 核算意识：</p>
+<ul><li><strong>预先锁定每日目标档位与固定笔数</strong>：根据当前空投单份平均收益与自身资金体量，确定最划算的每日目标分（例如 14 分或 15 分），折算为固定笔数（如 500U/笔 × 4x），<strong>刷满当日目标笔数立即停手</strong>，杜绝无意义恋战。</li><li><strong>动态降档防守</strong>：当空投单份利润趋薄，或当日市场波动加剧导致每千 U 实际磨损突破 <code>$0.80</code> 时，应主动降档保本，避免落入“总磨损成本 &gt; 空投预期收益”的反撸陷阱。</li></ul>
+<hr/>
+<h2 id="sec-10">第二章：市场微观结构与「热门刷分币」生命周期</h2>
+<h3 id="sec-11">2.1 真实成交结构实证：刷分主导型市场</h3>
+<p>综合第三方链上数据机构研究（Bitquery、Dune 社区看板如 <code>@pandajackson42</code>、<code>@ethan714</code>）及规则调整前后的自然实验，币安 Alpha 热门标的的成交结构高度清晰：<strong>纯以获取积分为目的的循环交易量占比普遍高达 80%～95% 以上</strong>，真正以方向性价差博弈为目的的交易仅占极小比例。</p>
+<ul><li><strong>Bitquery 链上量化实证</strong>：以 BSC 链上某市值不足 <code>$200 万</code> 的 Alpha 代币 <code>$QUQ</code> 为例，30 天内仅 <strong>1,707 个钱包</strong> 便创造了 <strong>$47.6 亿美元</strong> 成交额，占该币总成交量的 <strong>约 94%</strong>；行为特征为买入后数秒内原路卖出（几乎无隔夜持仓），且单日累计买入额精准卡位在 <code>$32,768</code>（15 分）、<code>$65,536</code>（16 分）等 2 的次方积分档位。同期 BNB Chain 上被识别为循环刷量的交易额中，有 <strong>50.5%</strong> 集中于 Binance Alpha 名单代币。</li><li><strong>激励失效自然实验</strong>：处于 30 天 4x 加成期的热门刷分币日成交额动辄数亿美元；一旦 4x 激励到期或取消，日成交量普遍在极短时间内<strong>断崖式萎缩 80%～95%</strong>。</li></ul>
+<h3 id="sec-12">2.2 「纯刷分盘」与「真实趋势盘」辨别矩阵</h3>
+<div class="table-wrap"><table><thead><tr><th>辨别指标</th><th>典型「纯刷分盘」（80%～95%+ 刷量）</th><th>典型「真实趋势/叙事盘」</th></tr></thead><tbody><tr><td><strong>24h 换手率（成交量 ÷ 流通市值）</strong></td><td>极端畸高（常见 <code>5x ～ 30x+</code>，甚至数十倍）</td><td>相对合理（通常 <code>0.1x ～ 2x</code>）</td></tr><tr><td><strong>K 线微观形态</strong></td><td>长期呈“心电图/准稳定币”式极窄横盘，偶发突发向下长影线插针</td><td>具备清晰的波段抬升、放量突破或结构性回调</td></tr><tr><td><strong>激励与费率特征</strong></td><td>处于 <strong>BSC 4x 加成期</strong>，链上配置 <strong>0.01% 超低费率主池</strong></td><td>不依赖积分倍数，社区与外部叙事讨论度高</td></tr></tbody></table></div>
+<blockquote class="callout"><strong>核心警示</strong>：切忌将 Alpha 板块动辄数亿美元的“天量成交额”误判为强市场共识。在刷分盘中，高成交量由积分规则与做市商托盘共同撑起，底层真实承接买盘往往极其单薄。</blockquote>
+<h3 id="sec-13">2.3 「热门刷分币」的三方合谋漏斗机制</h3>
+<p>热门刷分币并非单一力量决定，而是由<strong>交易所、项目方/做市商、刷分群体</strong>三层漏斗共同塑造：</p>
+<ol><li><strong>第一层——交易所规则画框</strong>：通过 <strong>BSC 4x 积分倍数</strong> 与不定期<strong>交易量竞赛奖金</strong>两根杠杆，将理性刷分资金强行圈定在极少数新上线 BSC 标的池内。</li><li><strong>第二层——项目方与做市商主动揽客</strong>：在数十个 4x 候选中，最终脱颖而出的 2～3 个“热门神币”，本质是项目方与做市商主动运作的结果：<ul><li><strong>商业动机</strong>：① 赚取巨额链上池手续费（即便 <code>0.01%</code> 费率，日成交 5 亿美元亦对应 <code>$50,000/天</code> 现金流）；② 制造亮眼成交榜单数据以洽谈币安现货/合约及其他大所上币；③ 借助超高换手掩护筹码派发。</li><li><strong>运作手法</strong>：在 PancakeSwap V3 建立 <strong>0.01% 超低费率深池</strong>（普通池子为 <code>0.25%～1%</code>，磨损贵 25～100 倍），并在极窄价格区间内密集铺设双边流动性，人为压平波动率。</li></ul></li><li><strong>第三层——刷分大军用脚投票（马太效应）</strong>：刷分用户的目标函数高度单一（单位积分磨损最低 + 低插针率）。资金向磨损最低的币种集中 → 做市商手续费与返佣大增 → 更多流动性涌入进一步压缩滑点 → 形成“强者恒强”的垄断式热门刷分币。</li></ol>
+<h3 id="sec-14">2.4 刷分币的外衣与实质：非 Memecoin 反而更具迷惑性</h3>
+<p>从项目包装看，热门刷分币分为两类：① 纯 Memecoin（如 <code>$QUQ</code> 及 Four.meme / pump.fun 跑出的热梗币）；② <strong>占比更高、更易成为刷分主力的“正规叙事早期山寨币”</strong>（涵盖 DeFi、AI、ZK 跨链基建、BTC L2、RWA、币安钱包独家 TGE 项目，如历史上的 <code>ZKJ</code>、<code>KOGE</code> 及当前周期的 <code>UP</code>、<code>ON</code>、<code>STBL</code>、<code>KGEN</code>、<code>B2</code> 等）。</p>
+<p>正因正规项目背后有 VC 融资、专业做市商及高集中度筹码，反而比筹码分散、情绪乱飞的纯 Memecoin 更有财力去铺设 0.01% 稳价池。<strong>但其本质风险高度趋同且更具欺骗性</strong>——非专业交易者极易因“正规 DeFi/基建背景”产生安全错觉，在价格下跌时选择硬扛甚至抄底，最终承受比 Memecoin 更惨重的深套亏损。</p>
+<h3 id="sec-15">2.5 四阶段标准生命周期与退潮铁律</h3>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>时间窗口</th><th>市场微观表现与资金行为</th><th>对应操作纪律</th></tr></thead><tbody><tr><td><strong>一、蜜月横盘期</strong></td><td>上线第 1～25 天</td><td>4x 加成生效 + 做市商 0.01% 深池稳价，成交活跃、点差紧、磨损低</td><td><strong>核心黄金刷分期</strong></td></tr><tr><td><strong>二、到期抢跑撤退期</strong></td><td><strong>第 25～30 天（剩 ≤5 天）</strong></td><td>做市商与老手预判流量即将归零，<strong>提前缩减深度并借最后一批刷分流动性出货</strong>，振幅放大、突发插针频发</td><td><strong>红牌预警区</strong>：优先切换至新周期 4x 币；若场内无替代品必须操作，须压小单笔仓位并严守硬止损</td></tr><tr><td><strong>三、失血阴跌期</strong></td><td>第 30～90 天</td><td>4x 结束当日资金集体迁徙，成交量骤降 80%～95%；做市商撤池导致滑点扩大，少量抛盘即砸穿价格，普遍进入 <strong>-80% ～ -95%</strong> 阴跌通道</td><td><strong>严禁抄底</strong>，切勿因“跌幅已深”误判便宜</td></tr><tr><td><strong>四、定期清退下架期</strong></td><td>持续动态淘汰</td><td>币安 Alpha 实行高频批量清退（如 2025 年 10 月/12 月及 2026 年 10 月多轮集中下架），被移出名单后流动性瞬间枯竭（如 <code>MTP</code> 下架后 24h 暴跌超 80%）</td><td>彻底远离，避免“准归零”终局</td></tr></tbody></table></div>
+<blockquote class="callout"><strong>极少数能脱离刷分周期存活的项目</strong>，必须满足至少一项硬条件：① 在 30 天窗口内成功升级上线币安现货/主流大所，完成“刷分资金 → 真实二级市场资金”切换；② 具备不可替代的外部协议刚需与社区买盘；③ 获新阶段官方交易赛或返场激励续命（仍属阶段性延缓）。</blockquote>
+<hr/>
+<h2 id="sec-16">第三章：对手盘透视——做市商机器人、套利者与平台风控</h2>
+<h3 id="sec-17">3.1 官方明牌机制：Binance Alpha 2.0 限价单做市商计划</h3>
+<p>理解做市商行为逻辑的前提是读懂币安官方公开的激励制度：</p>
+<ul><li><strong>准入门槛</strong>：币安现货 VIP 3 及以上（或提供他所/DEX 等值交易量核验），月度 Alpha 2.0 限价单有效成交额须达 <strong>$3,000,000 USD</strong> 以上（首自然月为宽限考核期）。</li><li><strong>核心收益——无上限挂单返佣</strong>：注册做市商的限价单凡与<strong>普通用户</strong>成交，币安按有效成交额每小时以 USDC 直接结算 <strong>0.001%（十万分之一）返佣，且不设日/月上限</strong>。</li><li><strong>基础设施特权</strong>：提供专属低延迟 Alpha API 及 VIP 技术通道。</li></ul>
+<blockquote class="callout"><strong>核心商业推论</strong>：做市商的利润函数 = <strong>买卖价差收入 + 链上 LP 手续费 + 币安 0.001% 无上限流量返佣</strong>。这意味着即使在接近平价的位置与散户高频撮合，只要维持巨额成交量，做市商依然稳赚不赔。因此<strong>平时维持价格平稳以吸引持续刷分流量，高度符合做市商的利益最大化目标</strong>。</blockquote>
+<h3 id="sec-18">3.2 做市商机器人的四大核心策略</h3>
+<h4 id="sec-19">策略一：Avellaneda-Stoikov 模型与“痛点测试式”动态价差</h4>
+<p>专业做市机器人普遍基于经典 <strong>Avellaneda-Stoikov（AS）做市模型</strong> 运作，在买一与卖一之间毫秒级动态报价：</p>
+<ul><li><strong>动态试探散户忍耐上限</strong>：算法持续监控盘口成交率。在低价差（如 <code>0.03%</code>）吸引流量后，逐步试探性拉宽至 <code>0.06%～0.10%</code>；只要刷分频率未明显衰减，即锚定在散户可承受的最大磨损上限（通常对应千 U 磨损 <code>$0.20 ～ $0.60</code>）。</li><li><strong>狙击市价单与大额吃单</strong>：一旦监测到市价吃单或大单涌入，算法会在毫秒级撤掉卖一便宜筹码、抬升卖价让你高位接货，待你反手市价卖出时再下压买一档位，双向吃满滑点。</li></ul>
+<h4 id="sec-20">策略二：库存偏斜（Inventory Skew）与毒流防御（Toxic Flow）——「慢涨 → 快跌 → 企稳」的微观成因</h4>
+<p>做市商最核心的风控痛点是<strong>库存风险</strong>（被动囤积过多贬值代币）与<strong>逆向选择/毒流风险</strong>（被知情大户砸盘接飞刀）：</p>
+<ol><li><strong>慢涨阶段</strong>：刷分群体倾向挂略高于买价的卖单，叠加阶段性温和买盘或项目方维持正向氛围的需求，机器人顺势缓步上移报价中枢。</li><li><strong>快跌阶段</strong>：当机器人自身代币库存超过风控阈值，或监测到外部大盘（BTC/BNB）、链上池子或永续合约先出现大额砸盘（毒流信号）时，算法会在<strong>数十毫秒内撤空下方买单托盘，并主动市价抛售多余库存以归零净敞口</strong>。“撤托盘 + 主动清库存 + 触发散户止损”三重叠加，必然导致<strong>下跌速度显著快于上涨速度（Stairs up, elevator down）</strong>。</li><li><strong>企稳阶段</strong>：当多余库存出清且外部大盘企稳后，做市商为继续赚取返佣与价差，重新铺设买一/卖一密集挂单，盘面遂恢复窄幅平稳状态。</li></ol>
+<h4 id="sec-21">策略三：三市场 Delta 中性跨市对冲</h4>
+<p>头部做市商绝不单押 Alpha 盘口方向，而是通过毫秒级跨市路由打通 <strong>币安 Alpha 盘口 ↔ 链上 PancakeSwap V3（0.01% 主池）↔ 币安永续合约 / 他所现货</strong>：</p>
+<ul><li>当你在 Alpha 买入 500U 代币时，做市商几乎同时在链上 0.01% 池子或合约端反向对冲敞口，保持 Delta 中性，稳赚跨市场微差与返佣。</li><li>链上 <code>0.01%</code> 主池越深，做市商对冲成本越低，Alpha 盘口越稳；但若该币同时上线<strong>币安永续合约</strong>，大资金便额外拥有了“合约开空 + 砸现货/抽池”的双重收割通道。</li></ul>
+<h4 id="sec-22">策略四：极端尾声撤池收割——2025 年 6 月 ZKJ / KOGE 闪崩复盘</h4>
+<p>该事件经 Lookonchain、Ai Yi 等链上分析师完整追踪，是 Alpha 市场结构性风险的教科书案例：</p>
+<ol><li><strong>前期养鱼</strong>：借 Alpha 积分激励与高频对倒，长期将 ZKJ、KOGE 维持为“准稳定币”形态，吸纳海量刷分资金与散户 LP。</li><li><strong>危机叠加</strong>：临近大额代币解锁窗口，且 KOGE 流动性结构高度依赖路由穿过 ZKJ 池子。</li><li><strong>精准抽池与连环踩踏</strong>：关联大户/做市商钱包先行分批隐蔽撤走链上池子流动性（表面价稳、底层承接已空），随后集中抛售砸盘，瞬间击穿买盘并引爆杠杆合约连环强平，数小时内跌幅达 <strong>80%～90%</strong>。事件直接迫使币安紧急修改规则（取消 Alpha 代币互刷计分）。</li></ol>
+<h3 id="sec-23">3.3 盘口其他参与者辨析</h3>
+<div class="table-wrap"><table><thead><tr><th>参与者类型</th><th>合法性 / 平台态度</th><th>核心行为特征与对个人交易者的影响</th></tr></thead><tbody><tr><td><strong>注册做市商机器人</strong></td><td><strong>官方允许</strong>（VIP3+ 审核接入，领返佣不领散户积分）</td><td>毫秒级铺单稳价、动态吃价差、库存偏斜清仓</td></tr><tr><td><strong>刷分工作室脚本</strong></td><td><strong>官方严禁并持续严打</strong></td><td>多账号抢占买一/卖一限价排队位，导致普通用户成交排队变慢</td></tr><tr><td><strong>链上 MEV 夹子机器人</strong></td><td>链上公开内存池博弈</td><td>主要在 Web3 钱包直接链上 Swap 且未开防夹时抢跑夹击；<strong>交易所内 Alpha 限价单基本不受链上夹子直接攻击</strong></td></tr></tbody></table></div>
+<h3 id="sec-24">3.4 币安反作弊与反女巫风控真相</h3>
+<p>市场常误以为刷分工作室脚本“未被官方禁止”，事实恰恰相反：</p>
+<ul><li><strong>严打举措</strong>：币安已多次发布严禁第三方刷分脚本、群控软件的公告，处罚涵盖<strong>清空积分、取消空投资格、账号风控限制乃至永久封禁</strong>，并在限价单刷分及领奖环节部署<strong>随机动态人脸识别抽查</strong>，已清除大量依赖批量假 KYC 与简单脚本的工作室。</li><li><strong>为何盘口仍能感知疑似脚本活跃</strong>：① <strong>合法做市商混淆</strong>：盘口大量毫秒级挂撤单本就是合规做市商机器人；② <strong>延时秋后算账机制</strong>：风控系统常先静默打标，待发空投或提现节点集中清算以防泄露规则；③ <strong>高成本物理伪装</strong>：少数存活工作室以高昂硬件与人力成本维持一机一卡独立家庭宽带及真人配合刷脸，在风控边缘豪赌。</li><li><strong>个人账户防误伤规范</strong>：坚持<strong>一机一号、真实家庭网络、纯人工手动操作</strong>；避免连续数百笔完全一模一样的整数金额（如机械重复 <code>500.00 U</code>）与精准秒级固定间隔循环；偶尔保有正常主流币持仓与真实交互，绝对不安装来历不明的“刷分浏览器插件”。</li></ul>
+<hr/>
+<h2 id="sec-25">第四章：核心交易策略——「低买高卖微型做市」的数学本质与边界</h2>
+<h3 id="sec-26">4.1 两种刷分模式对比</h3>
+<div class="table-wrap"><table><thead><tr><th>维度</th><th>传统「高买低卖」模式</th><th>进阶「低买高卖」反向限价模式（微型做市）</th></tr></thead><tbody><tr><td><strong>挂单逻辑</strong></td><td>买入后立刻挂略低价（或市价）秒卖</td><td>逢稳挂限价买单，同步通过反向订单（OTO）挂上浮 <code>+0.10%</code> 限价卖单</td></tr><tr><td><strong>单笔预期盈亏</strong></td><td>确定性小额亏损（支付价差 + 手续费）</td><td>成交后扣除双边费率，约获 <strong><code>+0.08%</code>（万分之八）</strong> 净收益</td></tr><tr><td><strong>核心优势</strong></td><td>持仓时间极短（数秒），敞口暴露小</td><td>顺利成交时实现“零磨损刷分”甚至微正收益</td></tr><tr><td><strong>核心风险</strong></td><td>高频累加磨损成本</td><td>遭遇单边下跌时卖单无法成交，<strong>被迫持仓并面临巨大尾部亏损</strong></td></tr></tbody></table></div>
+<h3 id="sec-27">4.2 致命陷阱警示：「在压路机前捡硬币」的负偏态数学账</h3>
+<p>实盘初期在 4x 蜜月期内，“低买高卖”极易跑出接近 100% 的超高胜率（例如连续近百笔成交），由此产生的<strong>最大心理陷阱是“少数下跌单靠硬撑等价格回归”</strong>。从量化概率分布审视，该策略具有极度负偏态特征：</p>
+<ul><li>单笔获胜净收益：<strong><code>+0.08%</code></strong>；</li><li>连续获胜 <strong>100 笔</strong>（100% 胜率、等额本金）：累计盈利 <strong><code>+8.0%</code></strong>；</li><li>第 101 笔遭遇不再回头的单边下杀：<ul><li>下跌 <strong><code>-8%</code></strong>（早期山寨币常规波动）→ <strong>100 笔辛苦利润瞬间清零</strong>；</li><li>下跌 <strong><code>-30%</code></strong> → 一次倒亏 <strong>375 笔</strong> 盈利；</li><li>遭遇 <code>ZKJ/KOGE</code> 式撤池闪崩或 4x 到期阴跌 <strong><code>-80%</code></strong> → 一次亏掉 <strong>1,000 笔</strong> 盈利，且永无解套可能。</li></ul></li></ul>
+<p>此外，在<strong>逆向选择（Adverse Selection）</strong>机制下，当项目方或大户决定砸盘时，专业做市商比人工早数秒撤单离场，最终留在买盘上精准接住砸盘筹码的往往正是未及时撤单的手动限价挂单者。</p>
+<h3 id="sec-28">4.3 策略正确定位与四道安全锁</h3>
+<ol><li><strong>定位清醒</strong>：将正向微价差仅视作<strong>抵消刷分磨损的降本手段</strong>，绝不因短期高胜率而放大本金。</li><li><strong>彻底戒除“硬撑回归”</strong>：强制绑定硬止损与时间止损（见第七章）。</li><li><strong>严控单笔本金上限</strong>：单笔额度永远锁定在“极端腰斩也不伤筋动骨”的安全隐身区间内。</li><li><strong>严守标的新鲜度与流动性门槛</strong>：只做深度充足、未出现撤池与剧烈插针迹象的标的。</li></ol>
+<hr/>
+<h2 id="sec-29">第五章：标的筛选与多维排雷体系（10 秒三步法）</h2>
+<h3 id="sec-30">5.1 选币核心维度与「4x 剩余天数」分级规则</h3>
+<p>选币遵循<strong>“先流动性与安全、次 4x 周期、再成交热度”</strong>顺序，不盲目唯“成交量第一”论（高成交但浅池子抗砸能力极差）：</p>
+<ul><li><strong>4x 生命周期预警原则</strong>：以 <strong>30 天周期</strong> 为轴，剩余 <strong>≤ 5 天</strong> 标红重点预警，但<strong>不做机械剔除</strong>（当全市场缺乏其他活跃 4x 替代标的时允许谨慎操作，但须同步缩减仓位并收紧止损）。</li><li><strong>关于「官方 4x（未知天）」的准确理解</strong>：<ul><li>币安官方公开接口仅披露代币当前是否具备 4 倍资格（<code>mulPoint = 4</code>），<strong>不公开披露到期日期</strong>；</li><li>精确倒计时（如 <code>UP</code>、<code>ON</code>）由第三方社区看板 <code>alpha123.uk/stability</code> 跟踪提供，其仅重点收录当前全网最活跃的主战场币种；</li><li>对显示 <code>官方4x(未知天)</code> 的备选币种，下单前须肉眼确认币安真实交易页仍亮起官方 <code>4x</code> 标识，并留意其随时结束激励的不确定性。</li></ul></li></ul>
+<h3 id="sec-31">5.2 链上合约与微观结构排雷清单（左下档案必查项）</h3>
+<div class="table-wrap"><table><thead><tr><th>排雷维度</th><th>关键指标</th><th>安全基准</th><th>警告 / 规避信号</th></tr></thead><tbody><tr><td><strong>合约安全（GoPlus）</strong></td><td>开源、蜜罐、买卖税、代理、增发、黑名单</td><td>已开源、无蜜罐、买卖税 <code>0%/0%</code></td><td>未开源、蜜罐、高税、可升级代理⚠️、可增发⚠️、含黑名单⚠️</td></tr><tr><td><strong>链上主池费率</strong></td><td>PancakeSwap V3 主池费率</td><td><strong><code>0.01%</code></strong> 或 <code>0.05%</code>（磨损极低、价差紧）</td><td><code>0.25%</code> / <code>1%</code>（隐性磨损与滑点高）</td></tr><tr><td><strong>衍生品风险</strong></td><td>是否上线币安 USDT 永续合约</td><td><strong>无合约</strong>（少一条做空砸盘渠道）</td><td><strong>有币安合约⚠️</strong>（警惕“合约开空 + 现货砸盘”双杀与剧烈插针）</td></tr><tr><td><strong>筹码集中度</strong></td><td>Top10 持仓（重点看<strong>非合约 EOA 钱包占比</strong>）</td><td>剔除锁仓/金库/LP 合约后，前 10 普通钱包占比低（如 <code>UP</code> 总 Top10 97.7%，但非合约仅 <code>5.7%</code>）</td><td>非合约钱包前 10 占比过高（<code>≥ 45%</code>），存在高度控盘砸盘风险</td></tr><tr><td><strong>估值与解锁压力</strong></td><td>流通率、FDV / MCap 倍数</td><td>流通率越高越好（<code>≥ 60%</code> 偏稳）</td><td><strong>流通率 <code>&lt; 25%</code></strong> 标红预警（高 FDV 低流通，严禁长拿）</td></tr><tr><td><strong>盘面热度与离散度</strong></td><td>24h 换手率、链上持币地址数</td><td>持币地址 <code>≥ 5,000</code></td><td>换手率 <code>≥ 5x</code>（重度刷分盘）；持币地址 <code>&lt; 5,000</code>（筹码过窄易插针）</td></tr><tr><td><strong>24h 价格区间位置</strong></td><td>当前价在 <code>[24h低, 24h高]</code> 的百分位</td><td><strong>15% ～ 85% 中位平稳区</strong></td><td><code>≥ 85%</code>（逼近 24h 高点勿追高）；<code>≤ 15%</code>（贴近 24h 低点防破位）</td></tr></tbody></table></div>
+<h3 id="sec-32">5.3 核心认知案例：严格区分「协议稳定币底层资产」与「二级治理代币」</h3>
+<p>以当前主力 4x 标的 <strong><code>UP</code>（Unitas Protocol）</strong> 为剖析样本：</p>
+<ul><li><strong>发行方与融资</strong>：核心团队出自/关联新加坡合规加密金融公司 XREX Inc.（联创兼 CEO Wayne Huang）；2026 年 3 月完成 <code>$1,333 万</code> 种子轮融资，Amber Group 领投，SevenX、Bixin 等参投，经币安钱包 TGE 首发。</li><li><strong>常见致命误区</strong>：Unitas 协议确实发行了有超额加密现货（SOL/ETH/WBTC/JLP）+ 机构托管（Ceffu/Copper）永续空单 Delta 中性对冲托底的合成美元稳定币 <strong><code>USDu</code></strong>（生息凭证 <code>sUSDu</code>）；<strong>但二级市场交易的 <code>UP</code> 并非 <code>USDu</code></strong>。<code>UP</code> 仅为协议治理与生态代币，<strong>没有任何美元或实物资产刚性兑付托底</strong>。</li><li><strong>筹码实情</strong>：总量 10 亿枚，当前仅约 <code>14.6%</code> 流通（生态 45% / 投资人 22% / 流动性 18% / 团队 15%），流通市值约 <code>$2,500 万</code> 而 FDV 高达 <code>$1.7 亿+</code>，24h 换手率超 <code>30x</code>。结论：<strong>正经 VC 与 DeFi 业务绝不构成硬扛下跌的理由</strong>。</li></ul>
+<h3 id="sec-33">5.4 当前周期 9 大活跃 4x 标的档案速查表（截至 2026-11-26）</h3>
+<div class="table-wrap"><table><thead><tr><th>代币</th><th>赛道</th><th>发行方 / 核心团队</th><th>主要融资与机构背书</th><th>底层资产属性</th><th>流通率与核心风控点</th></tr></thead><tbody><tr><td><strong>UP</strong></td><td>合成美元 DeFi</td><td>Unitas（关联 XREX，Wayne Huang）</td><td>$1,333 万；Amber Group 领投，币安钱包 TGE</td><td>无托底（资产托底的是 USDu）</td><td>流通约 14.6%，4x 临近尾声，防做市商撤池</td></tr><tr><td><strong>ON</strong></td><td>可验证数据基建</td><td>Orochi Network（Chiro Hiro / Kieu Diem Tran）</td><td>约 $2,000 万；MEXC、Presto 等；获 EF/BNB 资助</td><td>无托底（网络功能支付币）</td><td>流通约 19.6%，持币地址少（~3,300+），新 4x 周期</td></tr><tr><td><strong>STBL</strong></td><td>RWA 稳定币协议</td><td>Reeve Collins（Tether 联创）牵头</td><td>OKX Ventures 投资；合作 Hamilton Lane</td><td>无托底（RWA 支撑协议稳定币）</td><td>总量 100 亿，仅约 <strong>7%</strong> 流通，FDV 剪刀差极大</td></tr><tr><td><strong>KGEN</strong></td><td>AI 数据 / 游戏</td><td>KGeN（Manish Agarwal / Ishank Gupta）</td><td>约 $4,350 万；Prosus、Jump、Accel、Aptos</td><td>无托底（生态治理激励币）</td><td>流通约 27.2%，未上币安现货，注意滑点</td></tr><tr><td><strong>RAVE</strong></td><td>Web3 娱乐 DAO</td><td>RaveDAO（Yemu Xu / Ronald Yung）</td><td>活动现金流自举 + YZi Labs 孵化支持</td><td>无托底（社区文化活动代币）</td><td>流通约 27.5%，强周期叙事无刚性收入锚</td></tr><tr><td><strong>B2</strong></td><td>BTC Layer 2</td><td>B² Network（BMAN 等核心团队）</td><td>Animoca、OKX、HashKey、IDG、Spartan；钱包 TGE</td><td>无 BTC 锚定（二层 Gas/治理币）</td><td>流通约 32.1%，与 BTC 强联动易放大回撤</td></tr><tr><td><strong>ZEST</strong></td><td>BTCFi 借贷</td><td>Zest Protocol（Tycho Onnasch）</td><td>Draper Associates 领投；Binance Labs、Flow Traders</td><td>无 BTC 债权托底（治理激励币）</td><td>流通约 14.6%，当前 Alpha 成交偏小</td></tr><tr><td><strong>VELO</strong></td><td>PayFi 跨境支付</td><td>Velo Labs（泰国正大集团主席主导）</td><td>正大集团、Stellar、UOB Venture、HashKey</td><td>无美元托底（信用抵押传输币）</td><td>老牌币，流通约 <strong>73.2%</strong>，持币超 11 万且已上现货</td></tr><tr><td><strong>VELVET</strong></td><td>DeFAI 资管</td><td>Velvet Capital（Vasily Nikonov）</td><td>Binance Labs、YZi Labs、DWF；钱包 TGE</td><td>无托底（ve 治理与分成预期）</td><td>流通约 47.4%，当前 Alpha 成交与池深极浅</td></tr></tbody></table></div>
+<hr/>
+<h2 id="sec-34">第六章：入场择时体系——大盘熔断、时段日历与微观形态量化</h2>
+<h3 id="sec-35">6.1 宏观大盘滤网：BTC + BNB 短周期急跌熔断指标</h3>
+<p>Alpha 小币做市商的风控引擎普遍锚定大盘瞬时速度，因此过滤大盘风险<strong>不应看滞后的 24 小时涨跌幅，而应监测 1 分钟 / 5 分钟 / 15 分钟瞬时下杀速度</strong>（BSC 生态同时监测 BNB）：</p>
+<div class="table-wrap"><table><thead><tr><th>状态灯</th><th>BTC 触发阈值（满足任一即触发）</th><th>BNB 联动阈值</th><th>执行指令</th></tr></thead><tbody><tr><td>🟢 <strong>绿灯放行</strong></td><td><code>1m &gt; -0.18%</code> 且 <code>5m &gt; -0.30%</code> 且 <code>5m高点回撤 &gt; -0.35%</code> 且 <code>15m &gt; -0.60%</code></td><td><code>5m &gt; -0.45%</code></td><td>宏观平稳，允许结合微观形态正常操作</td></tr><tr><td>🟡 <strong>黄灯警戒</strong></td><td><code>1m ≤ -0.18%</code> 或 <code>5m ≤ -0.30%</code> 或 <code>5m高点回撤 ≤ -0.35%</code> 或 <code>15m ≤ -0.60%</code></td><td><code>5m ≤ -0.45%</code></td><td>大盘偏弱，缩小单笔仓位或暂停观望</td></tr><tr><td>🔴 <strong>红灯熔断</strong></td><td><strong><code>1m ≤ -0.30%</code> 或 <code>5m ≤ -0.50%</code> 或 <code>5m高点回撤 ≤ -0.55%</code> 或 <code>15m ≤ -1.00%</code></strong></td><td><strong><code>5m ≤ -0.80%</code></strong></td><td><strong>强制熔断！立即停止挂买单，观察 5～10 分钟待大盘止跌</strong></td></tr></tbody></table></div>
+<h3 id="sec-36">6.2 全球交易时段风控日历（北京时间 UTC+8）</h3>
+<p>诸多突发插针源于固定市场事件与结算节点，须结合顶部时段灯规避高危窗口：</p>
+<div class="table-wrap"><table><thead><tr><th>风险等级</th><th>北京时间区间</th><th>市场事件与波动成因</th><th>操作建议</th></tr></thead><tbody><tr><td>🔴 <strong>高危时段</strong></td><td><strong>07:30 ～ 08:05</strong></td><td>币安 Alpha 每日按 <strong>UTC 0:00（北京 08:00）</strong> 截算，临近截止前大批赶线散户与工作室突击刷量，盘口踩踏与插针极度高发</td><td><strong>坚决避开</strong></td></tr><tr><td>🔴 <strong>高危时段</strong></td><td><strong>20:25 ～ 20:45</strong></td><td>美国核心宏观经济数据（CPI / 非农 / 初请等）常规公布窗口，BTC 瞬时剧烈波动</td><td><strong>暂停挂单</strong></td></tr><tr><td>🔴 <strong>高危时段</strong></td><td><strong>21:25 ～ 21:55</strong></td><td>美股常规开盘前后 30 分钟，风险资产相关性骤升，BTC 易发急拉急跌</td><td><strong>暂停观望</strong></td></tr><tr><td>🟡 <strong>关注时段</strong></td><td><code>23:55～00:10</code> / <code>08:05～08:15</code> / <code>15:55～16:05</code></td><td>8 小时永续资金费率结算与日线换线窗口</td><td>短暂谨慎</td></tr><tr><td>🟡 <strong>美盘活跃</strong></td><td><code>22:00 ～ 02:00</code></td><td>欧美资金主导，大盘波动节奏加快</td><td>紧盯 BTC 熔断条与警报音</td></tr><tr><td>🟢 <strong>黄金平稳</strong></td><td><strong>10:00 ～ 18:00</strong></td><td>欧亚日间平稳期，流动性均匀、突发宏观事件少</td><td><strong>最适宜集中完成当日刷分目标</strong></td></tr></tbody></table></div>
+<h3 id="sec-37">6.3 微观形态量化引擎：「慢涨 → 快跌 → 企稳」（Beta 模型）</h3>
+<h4 id="sec-38">（1）数据采集与跳动法则（Tick Rule）</h4>
+<ul><li>引擎同步抓取该标的 <strong>过去 60 根 1 分钟 K 线</strong>（用于测算 60m 正常波动基准与活跃分钟成交额）以及 <strong>最近 200 笔真实逐笔成交（<code>agg-trades</code>）</strong>。</li><li><strong>技术修正</strong>：币安 Alpha 公开 <code>agg-trades</code> 接口将所有成交的买卖方向标志 <code>m</code> 统一置为 <code>false</code>。为此，引擎采用市场微观结构标准的 <strong>跳动法则（Tick Rule）</strong>——比较当前成交价与上一笔成交价的涨跌方向（上跳计入推升买力、下跳计入砸盘卖力），加权统计近 100 笔的<strong>「上跳推力占比」</strong>。</li></ul>
+<h4 id="sec-39">（2）三段式精确量化标准</h4>
+<ol><li><strong>慢涨段（严禁追高）</strong>：<ul><li>上涨耗时 <strong>≥ 2 分钟</strong>（过滤 1 分钟垂直脉冲拉盘），15 分钟窗口内自起涨低点累计温和上涨 <strong><code>+0.25% ～ +1.50%</code></strong>。</li></ul></li><li><strong>快跌段（绝不接飞刀）</strong>：<ul><li>精准定位“15m 高点 → 回调最低点”的真实下跌波段（剔除跌完后横盘期对跌速的稀释）；</li><li>当前距 15m 高点回撤处于 <strong><code>-0.15% ～ -0.85%</code></strong>，且核心速度校验满足：<strong>下跌速度 ≥ 上涨速度的 <code>1.15 倍</code></strong>；</li><li><strong>破位红线</strong>：若回撤突破 <strong><code>-1.00%</code></strong> 或近 30 秒振幅 <strong><code>≥ 0.55%</code></strong>，判定为破位下杀而非正常洗库存，直接亮红灯禁入。</li></ul></li><li><strong>企稳段（黄金入场窗口，四条件须同时满足）</strong>：<ul><li><strong>时间厚度</strong>：连续 <strong>≥ 15 秒</strong> 不再创出短时新低；</li><li><strong>幅度收敛</strong>：近 30 秒振幅收敛至自适应阈值 <strong><code>stabAmpCap</code></strong> 以内（按 60m 正常 1m 振幅中位数 <span class="math">A</span> 的 <code>0.75×</code> 动态锚定，限定在 <code>0.15% ～ 0.22%</code> 之间）；</li><li><strong>动能回暖</strong>：上跳推力回升至 <strong><code>≥ 45%</code></strong>；</li><li><strong>无插针红灯</strong>：异常插针扫描未触发红灯。</li></ul></li></ol>
+<h4 id="sec-40">（3）异常插针 / 振幅突增预警机制</h4>
+<p>以过去 60 分钟非零 1 分钟振幅中位数 <span class="math">A</span>（下限 <code>0.08%</code>）为基准尺，实时扫描近 15 分钟 K 线：</p>
+<ul><li>单根 K 线满足<strong>长影线 <code>≥ max(0.30%, 1.8A)</code></strong> 或 <strong>单分钟总振幅 <code>≥ max(0.60%, 2.5A)</code></strong> 计为一次异常插针；</li><li>近 15 分钟出现 <strong>≥ 2 次</strong> 异常插针，或近 3 分钟内突发剧烈插针（影线 <code>≥ 0.40%</code> 或振幅 <code>≥ 0.85%</code>），立即触发 <strong>🔴 异常插针红灯</strong> 并自动拦截势能绿灯，同时触发轻提示警报音。</li></ul>
+<h3 id="sec-41">6.4 实盘肉眼验证与参数校准闭环</h3>
+<p>任何量化模型在投入重仓前均须经受实盘肉眼核验。看板在势能盒中提供 <strong><code>[✓ 我看企稳]</code></strong> 与 <strong><code>[✗ 我看危险]</code></strong> 一键校准打点功能：</p>
+<ul><li>每次点击即刻将当前全部微观指标写入本地 <code>calibration_log.csv</code>，并由后台线程在 <strong>+30s / +60s / +90s / +120s</strong> 自动回填真实后验涨跌幅与 2 分钟最大回撤（<code>max_dd_2m_pct</code>）；</li><li>累积 20～30 条实盘样本后，通过统计回测即可将通用默认参数精确校准为交易者个人专属的黄金阈值。</li></ul>
+<hr/>
+<h2 id="sec-42">第七章：执行工艺、仓位隐身与五道风控铁律</h2>
+<h3 id="sec-43">7.1 单笔金额「安全隐身区」法则</h3>
+<p>做市商的防毒流/大单监测并非依据单一绝对美元数，而是依据<strong>单笔订单占当前盘口真实成交分布与活跃分钟成交额的比例</strong>。因此固定 500U 在不同流动性标的上的安全性截然不同（以 2026-11-26 实测数据为例）：</p>
+<div class="table-wrap"><table><thead><tr><th>实测标的</th><th>近 200 笔成交中位数 (P50)</th><th>75 分位 (P75)</th><th>前 10% 大单 (P90)</th><th>500U 在该盘口的真实定位</th></tr></thead><tbody><tr><td><strong>UP</strong>（极高活主战场）</td><td><code>$2,489</code></td><td><code>$3,020</code></td><td><code>$3,748</code></td><td>极小散单（约中位数 1/5），完全隐身</td></tr><tr><td><strong>ON</strong>（中等/间歇活跃）</td><td><code>$169</code></td><td><code>$206</code></td><td><code>$512</code></td><td>已触及前 10% 大单边缘，偏显眼</td></tr><tr><td><strong>STBL</strong>（低频成交）</td><td><code>$30</code></td><td><code>$39</code></td><td><code>$120</code></td><td>前 2% 超级大单，极易触发滑点与撤单</td></tr><tr><td><strong>KGEN</strong>（低频成交）</td><td><code>$20</code></td><td><code>$48</code></td><td><code>$104</code></td><td>前 2% 超级大单，极易触发滑点与撤单</td></tr></tbody></table></div>
+<ul><li><strong>量化隐身公式</strong>：建议单笔安全上限 = <strong><code>min(近 200 笔真实成交额 P75, 活跃 1 分钟成交额 × 2%)</code></strong>。</li><li><strong>操作原则</strong>：个人默认习惯（500U）仅在「建议金额 ≥ 500U」的绿灯状态下适用；若切换至冷清标的触发黄/红灯，应立即参考看板提示下调单笔额度。</li></ul>
+<h3 id="sec-44">7.2 极速纯人工下单工艺（压缩至 ~1.5 秒、零风控）</h3>
+<p>为在不触碰任何自动化红线的前提下消除输入延迟，将原本需手动键入的“买价、金额、卖价”三个数字精简至极致：</p>
+<ol><li><strong>资金隔离消灭“输入金额”</strong>：在交易账户仅留存单笔目标额度（如刚好 <code>500 U</code> 或 <code>1,000 U</code>，余款存放理财/资金账户隔离），每次点击 <strong><code>100%</code>（或 <code>50%</code>）快捷比例</strong>，0.2 秒完成填额（注：每隔数笔适当微调金额，避免机械完全一致）。</li><li><strong>平铺动线消灭“切屏延迟”</strong>：固定采用<strong>左半屏（0～1000px）Alpha 看板 + 右半屏（1000～2540px）币安交易页</strong>无缝并排布局，鼠标横向平移即可完成复制与粘贴。</li><li><strong>锁定配对消灭“心算与价格跳动错配”</strong>：<ul><li>在看板点选目标档位 <strong><code>[复制买]</code></strong>（窗口瞬间定格该组配对价并自动弹出硬止损参考价）→ 右侧买价框 <code>Cmd + V</code> → 点 <code>100%</code> → 回到看板同绿色锁定行点 <strong><code>[复制卖]</code></strong> → 右侧反向卖价框 <code>Cmd + V</code> → 点击「买入」；</li><li>若行情极快，也可直接在币安盘口点击现价填入买价，仅用左侧看板一键 <strong><code>[复制卖]</code></strong> 完成反向挂单。</li></ul></li><li><strong>纯手动千分之一心算捷径（备用）</strong>：保留小数点后 4 位且需上浮 <code>+0.1%</code> 时，取价格前两位有效数字四舍五入即末位增量（<code>0.05xx～0.14xx</code> 末位 <code>+1</code>；<code>0.15xx～0.24xx</code> 末位 <code>+2</code>；<code>0.25xx～0.34xx</code> 末位 <code>+3</code>）。</li></ol>
+<h3 id="sec-45">7.3 五道不可逾越的风控铁律</h3>
+<ol><li><strong>铁律一：连续 3 笔反向卖单未成交，强制暂停交易</strong>   连续 3 笔挂在买价上方的反向卖单均未能顺利吃单成交，表明盘口买盘承接断层或做市商已下移报价重心，必须立刻停止开立新买单。</li><li><strong>铁律二：单笔硬止损（-0.6% ～ -0.8%）+ 时间止损（10～15 分钟）</strong>   彻底杜绝“硬撑等价格回归”。买单成交后若价格跌破看板锁定行提示的 <strong><code>-0.6%</code> 硬止损参考价</strong>（极限不超过 <code>-0.8%</code>），或持仓超过 10～15 分钟仍无法卖出，立即撤销限价卖单改市价离场，用可控的 <code>$3～$4</code> 小损锁死尾部黑天鹅风险。</li><li><strong>铁律三：单日绝对亏损熔断线</strong>   设定当日累计亏损红线（例如 <strong><code>$8 ～ $10</code></strong>，或不超过单日预期积分收益的 40%）。一旦触发，<strong>当日强制关机收工</strong>，严禁在情绪波动下试图“多刷几笔扳回亏损”。</li><li><strong>铁律四：单币种连刷冷却机制</strong>   顺畅连续刷单 10 分钟以上后，若察觉成交速度突然变慢或买卖价差走宽，主动暂停 3～5 分钟观察或切换备选标的，避开做市商库存集中清理窗口。</li><li><strong>铁律五：严避「三重高危叠加」标的</strong>   当某一标的<strong>同时具备「低流通（&lt;25%）+ 已上币安永续合约⚠️ + 4x 剩余 ≤5 天」</strong>三重特征时，属于历史上最易发生抽池闪崩与空头双杀的温床，须最高级别警惕或直接放弃。</li></ol>
+<hr/>
+<h2 id="sec-46">第八章：专属辅助工具操作手册（Alpha 策略看板 &amp; 报价助手 v2.1）</h2>
+<h3 id="sec-47">8.1 系统架构与安全边界</h3>
+<ul><li><strong>本地只读架构</strong>：纯 Python 编写的本地 HTTP 服务（<code>http://127.0.0.1:18765/</code>），通过 macOS LaunchAgent（<code>com.user.alpha-helper.plist</code>）开机后台常驻自动待命。</li><li><strong>外部公开数据源</strong>：币安 Alpha 公开列表/行情/K线/逐笔接口、币安现货 BTC/BNB 公开 K 线、币安合约公开交易对列表、<code>alpha123.uk/stability</code> 公开稳定度源、GoPlus 公开链上安全审计 API。全程零登录、零私钥、零 API Key、零浏览器注入。</li></ul>
+<h3 id="sec-48">8.2 界面五大功能区速查</h3>
+<ol><li><strong>顶部双熔断预警条</strong>：<ul><li><strong>第一条（BTC + BNB 大盘风向标）</strong>：每 3 秒刷新 1m/5m/15m 涨跌速度，红灯时同步锁死右侧势能提示并触发轻提示警报音；</li><li><strong>第二条（北京时间交易时段条）</strong>：每秒更新，直观标识当前处于 <code>🟢 黄金平稳</code> / <code>🟡 关注活跃</code> / <code>🔴 高危避开</code> 时段及距下一高危窗口倒计时；</li><li><strong>顶栏控制</strong>：含 <strong><code>🔔 警报音: 开/关</code></strong>（BTC 熔断或异常插针红灯时轻响提醒，内置 15 秒防刷屏冷却）及 <strong><code>⇄ 窄条贴边</code></strong> 视图切换。</li></ul></li><li><strong>左上区：热门 4x 刷分币筛选推荐榜</strong>：支持只看 4x/含 2x、多维度排序、4x 剩余天数（≤5 天标红不隐藏）、10m 振幅与千 U 预估磨损，点击任意一行即联动全屏切换。</li><li><strong>左下区：选中代币深度档案</strong>：整合 GoPlus 实时安全标签、币安合约标签、主池费率、Top10（含非合约 EOA）持仓、6 宫格估值筹码指标、24h 价格区间位置进度条、9 大热门 4x 币团队/融资/底层资产/解锁全档案及一键排雷外链（BscScan/Solscan、DexScreener、Bubblemaps、GoPlus）。</li><li><strong>右上区：主行情、插针警报、势能引擎与校准打点</strong>：<ul><li>实时价格默认精确显示 <strong>5 位小数</strong>（低价币自动扩展至 6～7 位）；</li><li><strong>异常插针红黄绿预警条</strong> + 4 项微观指标 + <strong><code>涨 → 跌(倍率) → 稳</code></strong> 三段量化透明读数 + 15m 走势迷你折线图；</li><li><strong><code>[✓ 我看企稳]</code> / <code>[✗ 我看危险]</code></strong> 一键打点记录器，自动追踪 +1m/+2m 真实后验结果写入本地 CSV。</li></ul></li><li><strong>右下区：隐身金额建议与 5 档锁定配对梯</strong>：<ul><li><strong><code>建议金额</code></strong> 行（紧贴默认 <code>500 USDT</code> 固定金额上方）：实时测算 P75 与 1m 活跃成交占比并红黄绿校验当前输入金额，支持一键 <code>[用 XX]</code> 采用；</li><li><strong>附近 5 档买卖配对</strong>：支持 <code>+0.08% / +0.10% / +0.15% / +0.20%</code> 价差与小数位一键切换；点击 <code>[复制买]</code> 自动定格锁定并在该行下方立即展开 <strong>🛡️ 硬止损参考价（-0.6% / -0.8%）</strong> 与快捷复制按钮。</li></ul></li></ol>
+<h3 id="sec-49">8.3 标准实操 SOP（开刷前 10 秒检查清单）</h3>
+<ol><li><strong>启动对齐</strong>：如窗口凌乱，双击 <code>一键平铺交易窗口.command</code> 一键恢复「左看板 + 右币安」平铺，确认顶栏 <code>🔔 警报音: 开</code>。</li><li><strong>一步看天时（顶部双条）</strong>：确认 <strong>BTC 大盘绿灯</strong> + <strong>非高危交易时段</strong>。</li><li><strong>二步选标的（左上 + 左下）</strong>：在左上榜挑选成交活跃、池子深、10m 振幅低的 4x 币；扫一眼左下档案确认 <strong>无蜜罐 / 0 税 / 0.01% 主池</strong>、24h 价格位于中位区间，并知悉其 4x 剩余天数与有无永续合约。</li><li><strong>三步核仓位与时机（右侧）</strong>：核对 <strong><code>建议金额</code></strong> 确保本次单笔处于安全隐身区；确认无异常插针红灯，结合个人肉眼判断与三段量化读数等待企稳窗口；锁定买卖配对下单，同步牢记硬止损参考价。</li><li><strong>四步守纪律收工</strong>：刷满当日目标积分笔数、触发连续 3 笔反向单未成交、或触及单日止损熔断线时，立即停止操作；阶段性将 <code>calibration_log.csv</code> 用于复盘校准阈值。</li></ol>
+<h3 id="sec-50">8.4 本地关键文件速查</h3>
+<div class="table-wrap"><table><thead><tr><th>文件</th><th>本地路径</th><th>用途</th></tr></thead><tbody><tr><td>主程序</td><td><code>alpha_helper.py</code></td><td>策略看板后端服务与前端页面源码</td></tr><tr><td>一键启动独立窗口</td><td><code>启动Alpha报价助手.command</code></td><td>双击快速打开独立应用窗口</td></tr><tr><td>一键平铺脚本</td><td><code>一键平铺交易窗口.command</code></td><td>一键对齐「左助手 1000px + 右币安 1540px」</td></tr><tr><td>开机自启配置</td><td><code>com.user.alpha-helper.plist</code></td><td>macOS LaunchAgent 后台常驻服务</td></tr><tr><td>实盘校准日志</td><td><code>calibration_log.csv</code></td><td>实盘打点参数与 +1m/+2m 后验走势记录（首次打点后自动生成）</td></tr><tr><td>本实战手册</td><td><code>币安Alpha刷分与风控实战手册_v1.0.md</code></td><td>体系化文字存档，随实操复盘持续迭代</td></tr></tbody></table></div>
+    <div class="footer">
+      币安 Alpha 刷分与风控实战手册 v1.0 · 仅供个人研究与风控学习交流，不构成任何投资建议
+    </div>
+  </main>
+</div>
+
+<script>
+function toggleMenu() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+document.querySelectorAll('.toc-item').forEach(a => {
+  a.addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+});
+function toggleTheme() {
+  const root = document.documentElement;
+  const dark = root.getAttribute('data-theme') === 'dark';
+  root.setAttribute('data-theme', dark ? '' : 'dark');
+  document.getElementById('themeBtn').textContent = dark ? '🌙 夜间模式' : '☀️ 日间模式';
+  try { localStorage.setItem('alpha_handbook_theme', dark ? 'light' : 'dark'); } catch (_) {}
+}
+try {
+  if (localStorage.getItem('alpha_handbook_theme') === 'dark') toggleTheme();
+} catch (_) {}
+
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+  document.getElementById('progress').style.width = pct.toFixed(1) + '%';
+});
+</script>
+</body>
+</html>
